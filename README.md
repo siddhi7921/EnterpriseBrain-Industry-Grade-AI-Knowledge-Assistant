@@ -1,301 +1,129 @@
 # EnterpriseBrain 🧠
 
-### Your Organisation's Knowledge, Intelligently Connected.
+**Your Organisation's Knowledge, Intelligently Connected.**
 
-EnterpriseBrain is an AI-powered enterprise knowledge assistant that enables teams to search, understand, and interact with organisational documents through secure, evidence-backed conversations.
+EnterpriseBrain is a secure, multi-tenant enterprise AI knowledge assistant that enables employees to ask natural-language questions across internal company documents and receive evidence-backed answers with validated citations.
 
-Built with Retrieval-Augmented Generation (RAG), hybrid search, vector embeddings, cross-encoder reranking, and permission-aware retrieval, EnterpriseBrain transforms scattered documents into an accessible organisational knowledge system.
+Built with **Retrieval-Augmented Generation (RAG)**, **hybrid vector + keyword search**, **Reciprocal Rank Fusion (RRF)**, **cross-encoder reranking**, **SQL-enforced document-level access control**, and a **reproducible ML evaluation harness**.
 
-> **Project focus:** Applied AI Engineering · Machine Learning · NLP · RAG · Information Retrieval · Backend Engineering
+`Applied AI Engineering` · `Machine Learning` · `NLP` · `RAG` · `Information Retrieval` · `FastAPI` · `React + TypeScript`
 
 ---
 
-## 🚀 Key Features
+## 🚀 Key Capabilities
 
-- **Intelligent Document Ingestion:** Upload and process PDF, DOCX, TXT, and Markdown documents.
-- **Semantic Search:** Retrieve relevant passages using dense vector embeddings.
-- **Hybrid Retrieval:** Combine semantic and keyword search using Reciprocal Rank Fusion.
-- **Neural Reranking:** Improve search relevance using a cross-encoder reranker.
-- **Grounded AI Answers:** Generate answers based on retrieved document evidence.
-- **Source Citations:** Display document names, page references, and supporting excerpts.
-- **Multi-Tenant Workspaces:** Separate organisations and their knowledge bases.
-- **Role-Based Access Control:** Control access through organisation roles and document permissions.
-- **Conversation History:** Store and revisit previous conversations.
-- **AI Evaluation:** Benchmark retrieval quality, answer faithfulness, and citation correctness.
-- **Observability:** Track errors, latency, token usage, and ingestion status.
+- **Multi-Format Document Ingestion**: Asynchronous Celery + Redis pipeline supporting **PDF** (PyMuPDF + OCR fallback), **DOCX**, **TXT**, and **Markdown** with SHA-256 deduplication and status tracking.
+- **Structure-Aware Chunking**: Preserves section headings, page numbers, and tables with configurable token budgets (`500` tokens, `75`-token overlap).
+- **Hybrid Retrieval + Neural Reranking**: Combines `pgvector` dense semantic search (`BAAI/bge-m3`) and PostgreSQL full-text keyword search via **Reciprocal Rank Fusion**, followed by cross-encoder reranking (`BAAI/bge-reranker-v2-m3`).
+- **Validated Source Citations**: Every answer links to exact document filenames, page numbers, relevance scores, and supporting quotes—hallucinated or unauthorized citation IDs are automatically stripped.
+- **Enterprise Multi-Tenancy & RBAC**: Workspace isolation (`owner`, `admin`, `member`), document-level ACLs (`organization` vs `restricted`), SQL-level retrieval filtering, prompt-injection neutralization, and audit logs.
+- **Reproducible Evaluation Lab**: Built-in benchmarking matrix comparing **Vector-only**, **Keyword-only**, **Hybrid (RRF)**, and **Hybrid + Reranking** across `Recall@K`, `Precision@K`, `MRR`, `nDCG@K`, `Faithfulness`, `Citation Correctness`, and latency.
 
-## 🏗️ Architecture
+---
+
+## 🏗️ System Architecture
 
 ```text
-React + TypeScript Frontend
-          |
-       FastAPI
-          |
- Authentication + RBAC
-          |
-   EnterpriseBrain Services
-          |
-  +-------+---------+
-  |       |         |
-Documents Chat   Analytics
-  |       |
-  |       v
-  |   RAG Pipeline
-  |       |
-  |   Query Embedding
-  |       |
-  |   Hybrid Retrieval
-  |       |
-  |   RRF + Reranking
-  |       |
-  |   Context Builder
-  |       |
-  |   LLM Generation
-  |       |
-  |   Validated Citations
-  |
-Redis + Celery Workers
-  |
-Extraction -> Chunking -> Embeddings
-  |
-PostgreSQL + pgvector
-  |
-S3-Compatible Object Storage
+React + TypeScript Frontend (Vite + Tailwind CSS)
+                      │
+                   FastAPI
+                      │
+      JWT Auth + RBAC + Rate Limiting
+                      │
+        +-------------+-------------+
+        │             │             │
+ Document Service  Chat Service  Analytics & Eval
+        │             │
+   Redis + Celery     ├── Query Embedding (BGE-M3)
+        │             ├── SQL Permission Subquery
+   Extraction         ├── Vector Search + Keyword Search
+   Cleaning           ├── Reciprocal Rank Fusion (RRF)
+   Chunking           ├── Cross-Encoder Reranking
+   Embeddings         ├── Grounded LLM Provider
+        │             └── Citation Validator
+        ▼
+PostgreSQL + pgvector  &  S3 / MinIO Object Storage
 ```
 
-## 🧰 Technology Stack
+---
 
-| Category | Technologies |
-|---|---|
-| Language | Python, TypeScript |
-| Backend | FastAPI, Pydantic, SQLAlchemy |
-| Frontend | React, Vite, Tailwind CSS |
-| Database | PostgreSQL, pgvector |
-| Background Jobs | Celery, Redis |
-| Embeddings | BAAI BGE-M3 |
-| Reranking | BGE Reranker v2 M3 |
-| LLM | Configurable provider interface |
-| Document Processing | PyMuPDF, python-docx |
-| Evaluation | RAGAS, custom retrieval metrics |
-| Testing | Pytest, Vitest, Playwright |
-| Deployment | Docker, Docker Compose |
-| CI/CD | GitHub Actions |
-
-## 📂 Project Structure
+## 📂 Repository Structure
 
 ```text
 enterprisebrain/
 ├── apps/
-│   ├── api/
-│   └── web/
+│   ├── api/                 # FastAPI backend, SQLAlchemy models, Alembic migrations, Celery workers, Pytest suite
+│   └── web/                 # React 18 + TypeScript + Vite + Tailwind CSS workspace UI
 ├── packages/
-│   └── rag/
-│       ├── ingestion/
-│       ├── chunking/
-│       ├── embeddings/
-│       ├── retrieval/
-│       ├── generation/
-│       └── evaluation/
-├── migrations/
-├── scripts/
-├── datasets/
-├── docs/
-├── tests/
-├── .github/
-├── docker-compose.yml
-├── .env.example
-├── README.md
-└── LICENSE
+│   └── rag/                 # Decoupled ML/RAG core (ingestion, chunking, embeddings, retrieval, generation, evaluation)
+├── scripts/                 # Demo data seeder & reproducible evaluation CLI runner
+├── datasets/                # Evaluation benchmark dataset & JSON reports
+├── docs/                    # Architecture, API, Security Threat Model, and Evaluation guides
+├── .github/workflows/       # GitHub Actions CI pipeline
+└── docker-compose.yml       # Full-stack PostgreSQL+pgvector, Redis, MinIO, API, Worker, and Web stack
 ```
-
-## ⚙️ Getting Started
-
-### Prerequisites
-
-- Python 3.12+
-- Node.js LTS
-- Docker and Docker Compose
-- Git
-
-### 1. Clone the repository
-
-```bash
-git clone https://github.com/YOUR_USERNAME/enterprisebrain.git
-cd enterprisebrain
-```
-
-### 2. Configure environment variables
-
-```bash
-cp .env.example .env
-```
-
-Update the database, storage, Redis, embedding, and LLM configuration.
-
-### 3. Start infrastructure
-
-```bash
-docker compose up -d db redis minio
-```
-
-### 4. Install backend dependencies
-
-```bash
-cd apps/api
-python -m venv .venv
-```
-
-Activate the environment and install dependencies:
-
-```bash
-pip install -r requirements.txt
-```
-
-### 5. Run database migrations
-
-```bash
-alembic upgrade head
-```
-
-### 6. Start the API
-
-```bash
-uvicorn app.main:app --reload --port 8000
-```
-
-API documentation:
-
-```text
-http://localhost:8000/docs
-```
-
-### 7. Start the background worker
-
-From the backend directory:
-
-```bash
-celery -A app.workers.celery_app worker --loglevel=info
-```
-
-### 8. Start the frontend
-
-```bash
-cd ../../apps/web
-npm install
-npm run dev
-```
-
-Open the local frontend URL printed by Vite.
-
-> The commands above describe the intended development workflow. Update them if your final dependency files, Compose configuration, or service entry points differ.
-
-## 🧠 How RAG Works
-
-1. A user uploads a document.
-2. The ingestion worker extracts and cleans its content.
-3. The document is divided into context-aware chunks.
-4. An embedding model converts chunks into vectors.
-5. Vectors and searchable text are stored in PostgreSQL.
-6. The user submits a question.
-7. EnterpriseBrain performs vector and keyword retrieval.
-8. Reciprocal Rank Fusion combines the candidate results.
-9. A cross-encoder reranks the retrieved passages.
-10. The LLM generates an answer using the selected evidence.
-11. Citation validation checks the returned source references.
-
-## 📊 Evaluation
-
-EnterpriseBrain is designed to evaluate both retrieval and generation quality.
-
-| Metric | Purpose |
-|---|---|
-| Recall@K | Relevant evidence retrieval |
-| Precision@K | Retrieval precision |
-| MRR | First relevant result ranking |
-| nDCG@K | Overall ranking quality |
-| Faithfulness | Evidence-grounded generation |
-| Answer Relevance | Relevance to the user's question |
-| Citation Correctness | Source attribution quality |
-| Latency | System response time |
-
-Benchmark vector-only, keyword-only, hybrid, and hybrid-plus-reranking configurations using the same evaluation dataset.
-
-**Measured results:** To be published after running the reproducible evaluation suite.
-
-## 🔐 Security
-
-- Organisation-level data isolation.
-- Role-based access control.
-- Document-level permissions.
-- Authenticated API endpoints.
-- Input and file validation.
-- Secure secret management.
-- Audit logging.
-- Retrieval-time permission enforcement.
-
-## 🧪 Testing
-
-Run backend tests:
-
-```bash
-pytest
-```
-
-Run frontend tests:
-
-```bash
-npm test
-```
-
-Run browser tests:
-
-```bash
-npx playwright test
-```
-
-Run the RAG evaluation suite:
-
-```bash
-python scripts/run_evaluation.py
-```
-
-## 🗺️ Roadmap
-
-- [ ] Authentication and organisation management
-- [ ] Document upload and ingestion
-- [ ] Embedding generation and vector indexing
-- [ ] Hybrid search and RRF
-- [ ] Cross-encoder reranking
-- [ ] Grounded answer generation
-- [ ] Citation validation
-- [ ] Multi-tenant access control
-- [ ] Conversation history
-- [ ] Evaluation and benchmarking
-- [ ] Monitoring and observability
-- [ ] Automated CI/CD
-- [ ] Cloud deployment
-- [ ] Demo and documentation
-
-## 🎯 Engineering Goals
-
-The project aims to demonstrate:
-
-- End-to-end RAG system development.
-- Practical NLP and embedding model integration.
-- Search and ranking optimisation.
-- ML evaluation and reproducibility.
-- Secure multi-tenant application design.
-- Production-oriented API and background-job architecture.
-- Containerisation, testing, and deployment.
-
-## 🤝 Contributing
-
-Contributions, bug reports, and suggestions are welcome. Please open an issue before submitting major architectural changes.
-
-## 📄 License
-
-Released under the MIT License. See [LICENSE](LICENSE).
 
 ---
 
-**Built as an applied AI engineering portfolio project.**
+## ⚙️ Quick Start
+
+### Option A: Full Stack with Docker Compose (Recommended)
+```bash
+git clone https://github.com/siddhi7921/enterprisebrain.git
+cd enterprisebrain
+cp .env.example .env
+docker compose up -d --build
+```
+- **Frontend UI**: `http://localhost:5173`
+- **FastAPI Swagger Docs**: `http://localhost:8000/docs`
+- **MinIO Console**: `http://localhost:9001`
+
+Seed demo workspaces, documents, and users:
+```bash
+docker compose exec api python scripts/seed_demo_data.py
+```
+
+### Option B: Local Development (Windows PowerShell / Linux / macOS)
+1. **Start Backend API** (runs out-of-the-box with zero external API keys using local SQLite + deterministic fallback providers, or connect PostgreSQL + OpenAI/Ollama in `.env`):
+   ```powershell
+   python -m venv .venv
+   .\.venv\Scripts\Activate.ps1
+   pip install -r apps/api/requirements.txt
+   copy .env.example .env
+   $env:PYTHONPATH=".;apps/api"
+   python scripts/seed_demo_data.py
+   uvicorn app.main:app --reload --port 8000 --app-dir apps/api
+   ```
+2. **Start Frontend UI**:
+   ```powershell
+   cd apps/web
+   npm install
+   npm run dev
+   ```
+
+### Demo Credentials (after running `seed_demo_data.py`)
+| Workspace | Email | Password | Role | Access |
+| :--- | :--- | :--- | :--- | :--- |
+| **Acme Technologies** | `alice@acme.com` | `DemoPass123!` | `owner` | Full access including restricted M&A docs |
+| **Acme Technologies** | `bob@acme.com` | `DemoPass123!` | `member` | Standard org docs only (restricted docs blocked in SQL) |
+| **Globex Inc** | `mallory@globex.com` | `DemoPass123!` | `owner` | Isolated tenant workspace |
+
+---
+
+## 🧪 Testing & ML Benchmarking
+
+Run the automated backend & security test suite:
+```bash
+PYTHONPATH=.:apps/api pytest apps/api/tests -v
+```
+
+Run the 4-configuration retrieval & RAG evaluation benchmark:
+```bash
+PYTHONPATH=.:apps/api python scripts/run_evaluation.py
+```
+
+---
+
+## 📄 License
+
+Released under the [MIT License](LICENSE).
